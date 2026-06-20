@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — InternalDesk Support Portal</title>
+  <meta name="description" content="InternalDesk employee support portal login. Raise tickets for IT, HR, Finance, and Admin departments." />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+<div class="login-page">
+  <div class="login-card slide-up">
+    <div class="login-logo">
+      <div class="login-logo-icon">🎫</div>
+      <div>
+        <div class="login-title">InternalDesk</div>
+        <div class="login-subtitle">Internal Support Portal</div>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}" style="margin-bottom:16px;">
+            <span>{% if category == 'success' %}✅{% elif category == 'error' %}❌{% else %}ℹ️{% endif %}</span>
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px; text-align:center;">
+      👋 This is a demo — click any user to log in instantly
+    </p>
+
+    <!-- Demo Users Quick Select -->
+    <div style="margin-bottom:20px;">
+      <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); margin-bottom:10px;">👤 Employees</div>
+      {% for user in users if user.role == 'employee' %}
+        <a href="{{ url_for('switch_user', user_id=user.id) }}" class="user-pill">
+          <div class="avatar avatar-employee avatar-sm">{{ user.avatar_initials }}</div>
+          <div>
+            <div class="user-pill-name">{{ user.name }}</div>
+            <div class="user-pill-meta">{{ user.email }}</div>
+          </div>
+          <span class="role-tag employee">Employee</span>
+        </a>
+      {% endfor %}
+    </div>
+
+    <div style="margin-bottom:20px;">
+      <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); margin-bottom:10px;">🛠️ Support Agents</div>
+      {% for user in users if user.role == 'agent' %}
+        <a href="{{ url_for('switch_user', user_id=user.id) }}" class="user-pill">
+          <div class="avatar avatar-agent avatar-sm">{{ user.avatar_initials }}</div>
+          <div>
+            <div class="user-pill-name">{{ user.name }}</div>
+            <div class="user-pill-meta">{{ user.department }} Team</div>
+          </div>
+          <span class="role-tag agent">Agent</span>
+        </a>
+      {% endfor %}
+    </div>
+
+    <div style="margin-bottom:20px;">
+      <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); margin-bottom:10px;">⚙️ Admin</div>
+      {% for user in users if user.role == 'admin' %}
+        <a href="{{ url_for('switch_user', user_id=user.id) }}" class="user-pill">
+          <div class="avatar avatar-admin avatar-sm">{{ user.avatar_initials }}</div>
+          <div>
+            <div class="user-pill-name">{{ user.name }}</div>
+            <div class="user-pill-meta">{{ user.email }}</div>
+          </div>
+          <span class="role-tag admin">Admin</span>
+        </a>
+      {% endfor %}
+    </div>
+
+    <div class="divider">or enter email manually</div>
+
+    <form method="POST">
+      <div class="form-group">
+        <label class="form-label" for="email">Email Address</label>
+        <input type="email" id="email" name="email" class="form-control" placeholder="alice@company.com" required />
+      </div>
+      <button type="submit" class="btn btn-primary w-full" style="justify-content:center; padding:13px;">
+        Sign In →
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  setTimeout(() => {
+    document.querySelectorAll('.flash').forEach(el => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 0.3s';
+      setTimeout(() => el.remove(), 300);
+    });
+  }, 4000);
+</script>
+</body>
+</html>

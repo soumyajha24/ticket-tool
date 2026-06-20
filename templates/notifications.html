@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}Stay updated on your ticket activity{% endblock %}
+
+{% block content %}
+<div style="max-width:700px;">
+  <div class="card" style="padding:0; overflow:hidden;">
+    <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+      <div class="card-title">All Notifications</div>
+      <button class="btn btn-secondary btn-sm" onclick="markAllRead()">✓ Mark all read</button>
+    </div>
+
+    {% if notifications %}
+    <div>
+      {% for notif in notifications %}
+      <div class="notif-item {% if not notif.is_read %}unread{% endif %}">
+        {% if not notif.is_read %}
+        <div class="notif-dot-indicator"></div>
+        {% else %}
+        <div style="width:8px; flex-shrink:0;"></div>
+        {% endif %}
+        <div style="flex:1;">
+          <div style="font-size:13.5px; color:var(--text-primary); margin-bottom:4px;">
+            {% if notif.link %}
+            <a href="{{ notif.link }}" style="color:inherit; text-decoration:none;">{{ notif.message }}</a>
+            {% else %}
+            {{ notif.message }}
+            {% endif %}
+          </div>
+          <div style="font-size:12px; color:var(--text-muted);">{{ notif.created_at.strftime('%B %d, %Y at %H:%M') }}</div>
+        </div>
+        {% if notif.link %}
+        <a href="{{ notif.link }}" class="btn btn-secondary btn-sm">View →</a>
+        {% endif %}
+      </div>
+      {% if not loop.last %}
+      <div style="height:1px; background:var(--border); margin:0 20px;"></div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon">🔔</div>
+      <div class="empty-title">All caught up!</div>
+      <div class="empty-text">No notifications yet. You'll be notified when your tickets are updated.</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function markAllRead() {
+    await fetch('/notifications/read-all', { method: 'POST' });
+    document.querySelectorAll('.notif-item.unread').forEach(el => el.classList.remove('unread'));
+    document.querySelectorAll('.notif-dot-indicator').forEach(el => {
+      el.style.display = 'none';
+    });
+  }
+</script>
+{% endblock %}

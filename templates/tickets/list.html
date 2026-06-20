@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}All Tickets{% endblock %}
+{% block page_title %}All Tickets{% endblock %}
+{% block page_subtitle %}Manage and filter support tickets{% endblock %}
+
+{% block content %}
+<!-- Filter Bar -->
+<div class="card mb-16" style="padding:16px 20px;">
+  <form method="GET" id="filter-form" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+    <div class="search-input" style="flex:1; min-width:200px;">
+      <span class="search-icon">🔍</span>
+      <input type="text" name="q" class="form-control" placeholder="Search tickets..." value="{{ search }}" />
+    </div>
+    <select name="status" class="form-control" style="min-width:130px;" onchange="this.form.submit()">
+      <option value="all" {% if status_filter=='all' %}selected{% endif %}>All Status</option>
+      <option value="open" {% if status_filter=='open' %}selected{% endif %}>Open</option>
+      <option value="in_progress" {% if status_filter=='in_progress' %}selected{% endif %}>In Progress</option>
+      <option value="resolved" {% if status_filter=='resolved' %}selected{% endif %}>Resolved</option>
+      <option value="closed" {% if status_filter=='closed' %}selected{% endif %}>Closed</option>
+    </select>
+    <select name="dept" class="form-control" style="min-width:120px;" onchange="this.form.submit()">
+      <option value="all" {% if dept_filter=='all' %}selected{% endif %}>All Depts</option>
+      <option value="IT" {% if dept_filter=='IT' %}selected{% endif %}>IT</option>
+      <option value="HR" {% if dept_filter=='HR' %}selected{% endif %}>HR</option>
+      <option value="Finance" {% if dept_filter=='Finance' %}selected{% endif %}>Finance</option>
+      <option value="Admin" {% if dept_filter=='Admin' %}selected{% endif %}>Admin</option>
+    </select>
+    <select name="urgency" class="form-control" style="min-width:130px;" onchange="this.form.submit()">
+      <option value="all" {% if urgency_filter=='all' %}selected{% endif %}>All Urgency</option>
+      <option value="critical" {% if urgency_filter=='critical' %}selected{% endif %}>Critical</option>
+      <option value="high" {% if urgency_filter=='high' %}selected{% endif %}>High</option>
+      <option value="medium" {% if urgency_filter=='medium' %}selected{% endif %}>Medium</option>
+      <option value="low" {% if urgency_filter=='low' %}selected{% endif %}>Low</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Search</button>
+  </form>
+</div>
+
+<div class="card" style="padding:0; overflow:hidden;">
+  <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between;">
+    <div class="card-title">{{ tickets|length }} Ticket{{ 's' if tickets|length != 1 }}</div>
+  </div>
+
+  {% if tickets %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Title</th>
+          <th>Dept</th>
+          <th>Urgency</th>
+          <th>Status</th>
+          <th>Employee</th>
+          <th>Agent</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ticket in tickets %}
+        <tr onclick="window.location='{{ url_for('ticket_detail', ticket_id=ticket.id) }}'" style="cursor:pointer;">
+          <td style="color:var(--text-muted); font-weight:600; font-size:12px;">#{{ ticket.id }}</td>
+          <td>
+            <div style="font-weight:600; font-size:13.5px; max-width:280px;" class="truncate">{{ ticket.title }}</div>
+          </td>
+          <td>
+            <span class="urgency-badge dept-{{ ticket.department|lower }}" style="border-radius:4px;">
+              {% if ticket.department == 'IT' %}💻{% elif ticket.department == 'HR' %}👥{% elif ticket.department == 'Finance' %}💰{% else %}🏢{% endif %}
+              {{ ticket.department }}
+            </span>
+          </td>
+          <td><span class="urgency-badge urgency-{{ ticket.urgency }}">{{ ticket.urgency }}</span></td>
+          <td><span class="badge {{ ticket.status_badge_class }}">{{ ticket.status_label }}</span></td>
+          <td style="font-size:13px;">{{ ticket.employee.name }}</td>
+          <td style="font-size:13px; color:{% if ticket.agent %}var(--text-primary){% else %}var(--text-muted){% endif %};">
+            {{ ticket.agent.name if ticket.agent else '—' }}
+          </td>
+          <td style="font-size:12px; color:var(--text-muted); white-space:nowrap;">{{ ticket.created_at.strftime('%b %d, %Y') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">🔍</div>
+    <div class="empty-title">No tickets found</div>
+    <div class="empty-text">Try adjusting your filters or search query.</div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

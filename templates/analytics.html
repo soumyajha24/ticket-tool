@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block page_subtitle %}Real-time insights into support operations{% endblock %}
+
+{% block content %}
+
+<!-- Top Stats -->
+<div class="stat-grid mb-24">
+  <div class="stat-card accent">
+    <div class="stat-icon accent">🎫</div>
+    <div class="stat-value">{{ total }}</div>
+    <div class="stat-label">Total Tickets</div>
+  </div>
+  <div class="stat-card blue">
+    <div class="stat-icon blue">🔵</div>
+    <div class="stat-value">{{ open_count }}</div>
+    <div class="stat-label">Open</div>
+  </div>
+  <div class="stat-card yellow">
+    <div class="stat-icon yellow">⏳</div>
+    <div class="stat-value">{{ in_progress }}</div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-icon green">✅</div>
+    <div class="stat-value">{{ resolved }}</div>
+    <div class="stat-label">Resolved</div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-icon red">⏱️</div>
+    <div class="stat-value">{{ avg_resolution_hours }}h</div>
+    <div class="stat-label">Avg Resolution Time</div>
+  </div>
+</div>
+
+<div class="analytics-grid">
+
+  <!-- Daily Trend Chart -->
+  <div class="card col-8">
+    <div class="card-header">
+      <div>
+        <div class="card-title">📈 Ticket Volume (Last 14 Days)</div>
+        <div class="card-subtitle">Daily ticket creation trend</div>
+      </div>
+    </div>
+    <canvas id="dailyChart" height="90"></canvas>
+  </div>
+
+  <!-- Urgency Donut -->
+  <div class="card col-4">
+    <div class="card-header">
+      <div>
+        <div class="card-title">🎯 By Urgency</div>
+        <div class="card-subtitle">Distribution across levels</div>
+      </div>
+    </div>
+    <canvas id="urgencyChart" height="180"></canvas>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px;">
+      <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary);">
+        <span style="width:10px;height:10px;border-radius:2px;background:#ef4444;display:inline-block;"></span>Critical: {{ urgency_data.critical }}
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary);">
+        <span style="width:10px;height:10px;border-radius:2px;background:#f97316;display:inline-block;"></span>High: {{ urgency_data.high }}
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary);">
+        <span style="width:10px;height:10px;border-radius:2px;background:#3b82f6;display:inline-block;"></span>Medium: {{ urgency_data.medium }}
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary);">
+        <span style="width:10px;height:10px;border-radius:2px;background:#10b981;display:inline-block;"></span>Low: {{ urgency_data.low }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Department Breakdown -->
+  <div class="card col-6">
+    <div class="card-header">
+      <div>
+        <div class="card-title">🏢 Department Breakdown</div>
+        <div class="card-subtitle">Open + In Progress by team</div>
+      </div>
+    </div>
+    <canvas id="deptChart" height="160"></canvas>
+  </div>
+
+  <!-- Status Overview Bars -->
+  <div class="card col-6">
+    <div class="card-header">
+      <div class="card-title">📊 Status per Department</div>
+    </div>
+    {% for dept, s in dept_data.items() %}
+    <div style="margin-bottom:18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:13px; font-weight:600;">
+          {% if dept=='IT' %}💻{% elif dept=='HR' %}👥{% elif dept=='Finance' %}💰{% else %}🏢{% endif %}
+          {{ dept }}
+        </span>
+        <span style="font-size:12px; color:var(--text-muted);">{{ s.total }} total</span>
+      </div>
+      {% if s.total > 0 %}
+      <div style="display:flex; gap:3px; height:8px; border-radius:4px; overflow:hidden;">
+        {% if s.open > 0 %}<div style="width:{{ (s.open / s.total * 100)|int }}%; background:var(--blue);"></div>{% endif %}
+        {% if s.in_progress > 0 %}<div style="width:{{ (s.in_progress / s.total * 100)|int }}%; background:var(--yellow);"></div>{% endif %}
+        {% if s.resolved > 0 %}<div style="width:{{ (s.resolved / s.total * 100)|int }}%; background:var(--green);"></div>{% endif %}
+      </div>
+      <div style="display:flex; gap:12px; margin-top:5px;">
+        <span style="font-size:11px; color:var(--blue);">{{ s.open }} open</span>
+        <span style="font-size:11px; color:var(--yellow);">{{ s.in_progress }} active</span>
+        <span style="font-size:11px; color:var(--green);">{{ s.resolved }} resolved</span>
+      </div>
+      {% else %}
+      <div class="progress-bar"><div class="progress-fill" style="width:0;background:var(--accent);"></div></div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Agent Performance -->
+  <div class="card col-12">
+    <div class="card-header">
+      <div>
+        <div class="card-title">🏆 Agent Performance</div>
+        <div class="card-subtitle">Resolved tickets per agent</div>
+      </div>
+    </div>
+    {% if agent_stats %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Agent</th>
+            <th>Department</th>
+            <th>Total Assigned</th>
+            <th>Resolved</th>
+            <th>Resolution Rate</th>
+            <th>Progress</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for agent in agent_stats %}
+          {% set rate = ((agent.resolved / agent.total * 100) if agent.total > 0 else 0)|int %}
+          <tr>
+            <td>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <div class="avatar avatar-agent avatar-sm">{{ agent.initials }}</div>
+                <span style="font-weight:600;">{{ agent.name }}</span>
+                {% if loop.index == 1 and agent.resolved > 0 %}<span style="font-size:14px;">🥇</span>{% endif %}
+              </div>
+            </td>
+            <td>
+              <span class="urgency-badge dept-{{ agent.department|lower }}">{{ agent.department }}</span>
+            </td>
+            <td style="font-weight:600;">{{ agent.total }}</td>
+            <td>
+              <span style="color:var(--green); font-weight:700;">{{ agent.resolved }}</span>
+            </td>
+            <td style="font-weight:600; color:{% if rate >= 70 %}var(--green){% elif rate >= 40 %}var(--yellow){% else %}var(--red){% endif %};">
+              {{ rate }}%
+            </td>
+            <td style="min-width:120px;">
+              <div class="progress-bar">
+                <div class="progress-fill" style="width:{{ rate }}%; background:{% if rate >= 70 %}var(--green){% elif rate >= 40 %}var(--yellow){% else %}var(--red){% endif %};"></div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state" style="padding:30px;">
+      <div class="empty-text">No agent data yet.</div>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const chartDefaults = {
+    color: 'rgba(255,255,255,0.7)',
+    font: { family: 'Inter', size: 12 }
+  };
+  Chart.defaults.color = chartDefaults.color;
+  Chart.defaults.font = chartDefaults.font;
+
+  // ── Daily Trend ─────────────────────────────────────────────────────────────
+  const dailyCtx = document.getElementById('dailyChart').getContext('2d');
+  const dailyData = {{ daily_data | tojson }};
+  new Chart(dailyCtx, {
+    type: 'line',
+    data: {
+      labels: dailyData.map(d => d.date),
+      datasets: [{
+        label: 'Tickets Created',
+        data: dailyData.map(d => d.count),
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,0.1)',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#6366f1',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          ticks: { maxTicksLimit: 7 }
+        },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          ticks: { stepSize: 1 },
+          beginAtZero: true,
+        }
+      }
+    }
+  });
+
+  // ── Urgency Donut ────────────────────────────────────────────────────────────
+  const urgCtx = document.getElementById('urgencyChart').getContext('2d');
+  new Chart(urgCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Critical', 'High', 'Medium', 'Low'],
+      datasets: [{
+        data: [
+          {{ urgency_data.critical }},
+          {{ urgency_data.high }},
+          {{ urgency_data.medium }},
+          {{ urgency_data.low }},
+        ],
+        backgroundColor: ['#ef4444', '#f97316', '#3b82f6', '#10b981'],
+        borderColor: '#161922',
+        borderWidth: 3,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      cutout: '65%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed} tickets`
+          }
+        }
+      }
+    }
+  });
+
+  // ── Department Bar Chart ──────────────────────────────────────────────────────
+  const deptCtx = document.getElementById('deptChart').getContext('2d');
+  const deptData = {{ dept_data | tojson }};
+  const depts = Object.keys(deptData);
+  new Chart(deptCtx, {
+    type: 'bar',
+    data: {
+      labels: depts,
+      datasets: [
+        {
+          label: 'Open',
+          data: depts.map(d => deptData[d].open),
+          backgroundColor: 'rgba(59,130,246,0.7)',
+          borderRadius: 4,
+        },
+        {
+          label: 'In Progress',
+          data: depts.map(d => deptData[d].in_progress),
+          backgroundColor: 'rgba(245,158,11,0.7)',
+          borderRadius: 4,
+        },
+        {
+          label: 'Resolved',
+          data: depts.map(d => deptData[d].resolved),
+          backgroundColor: 'rgba(16,185,129,0.7)',
+          borderRadius: 4,
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 16 }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, stacked: false },
+        y: { grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true, ticks: { stepSize: 1 } }
+      }
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}New Ticket{% endblock %}
+{% block page_title %}Raise a Ticket{% endblock %}
+{% block page_subtitle %}Describe your issue and we'll route it to the right team{% endblock %}
+
+{% block content %}
+<div style="max-width:720px;">
+
+  <!-- AI Similar Tickets (shown dynamically) -->
+  <div id="similar-box" class="ai-box mb-16" style="display:none;">
+    <div class="ai-box-header">
+      ✨ <span>Similar Resolved Tickets Found</span>
+      <span class="ai-badge">🤖 AI Powered</span>
+    </div>
+    <p style="font-size:13px; color:var(--text-secondary); margin-bottom:12px;">These tickets had similar issues and were resolved. Check if your problem is already solved:</p>
+    <div id="similar-list"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <div class="card-title">New Support Ticket</div>
+        <div class="card-subtitle">Fill in the details below. Our AI will help categorize it.</div>
+      </div>
+    </div>
+
+    <form method="POST" id="ticket-form">
+      <div class="form-group">
+        <label class="form-label" for="title">Ticket Title *</label>
+        <input
+          type="text"
+          id="title"
+          name="title"
+          class="form-control"
+          placeholder="e.g. Cannot access VPN from home"
+          required
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="description">
+          Description *
+          <span style="font-size:11px; color:var(--text-muted); font-weight:400; margin-left:6px;">Be specific — helps AI assist better</span>
+        </label>
+        <textarea
+          id="description"
+          name="description"
+          class="form-control"
+          rows="5"
+          placeholder="Describe the issue in detail. When did it start? What have you tried? Who else is affected?"
+          required
+          style="min-height:130px;"
+        ></textarea>
+      </div>
+
+      <!-- AI Categorize Button -->
+      <div style="margin-bottom:20px;">
+        <button type="button" id="ai-categorize-btn" class="btn btn-ai" onclick="categorizeWithAI()">
+          <span class="ai-spinner" id="cat-spinner"></span>
+          ✨ Auto-Categorize with AI
+        </button>
+        <span style="font-size:12px; color:var(--text-muted); margin-left:10px;">Let AI suggest department & urgency</span>
+      </div>
+
+      <!-- AI Suggestion Box -->
+      <div id="ai-suggestion-box" class="ai-box" style="display:none; margin-bottom:20px;">
+        <div class="ai-box-header">✨ AI Suggestion <span class="ai-badge">🤖 Gemini</span></div>
+        <div class="ai-suggestion">
+          <div style="flex:1;">
+            <div style="font-size:13px; color:var(--text-secondary); margin-bottom:8px;">Suggested classification — you can change it below:</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+              <div><span style="color:var(--text-muted); font-size:12px;">Department:</span> <strong id="ai-dept-label" style="color:var(--accent-light);">—</strong></div>
+              <div><span style="color:var(--text-muted); font-size:12px;">Urgency:</span> <strong id="ai-urgency-label" style="color:var(--accent-light);">—</strong></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-success btn-sm" onclick="applyAISuggestion()">✓ Apply</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+        <div class="form-group">
+          <label class="form-label" for="department">Department *</label>
+          <select id="department" name="department" class="form-control" onchange="checkSimilar()">
+            <option value="IT">💻 IT</option>
+            <option value="HR">👥 HR</option>
+            <option value="Finance">💰 Finance</option>
+            <option value="Admin">🏢 Admin</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="urgency">Urgency Level *</label>
+          <select id="urgency" name="urgency" class="form-control">
+            <option value="low">🟢 Low — Minor issue</option>
+            <option value="medium" selected>🔵 Medium — Workaround exists</option>
+            <option value="high">🟠 High — Blocking work</option>
+            <option value="critical">🔴 Critical — Production / Security</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Similar tickets check button -->
+      <div style="margin-bottom:20px;">
+        <button type="button" id="similar-btn" class="btn btn-secondary btn-sm" onclick="findSimilar()">
+          <span class="ai-spinner" id="sim-spinner"></span>
+          🔍 Check Similar Resolved Tickets
+        </button>
+        <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Find if your issue was already solved</span>
+      </div>
+
+      <div style="display:flex; gap:12px; padding-top:8px; border-top:1px solid var(--border);">
+        <button type="submit" class="btn btn-primary btn-lg">
+          🚀 Submit Ticket
+        </button>
+        <a href="{{ url_for('employee_dashboard') }}" class="btn btn-secondary btn-lg">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let aiSuggestion = null;
+
+  async function categorizeWithAI() {
+    const title = document.getElementById('title').value.trim();
+    const desc = document.getElementById('description').value.trim();
+
+    if (!title || !desc) {
+      alert('Please enter a title and description first.');
+      return;
+    }
+
+    const spinner = document.getElementById('cat-spinner');
+    const btn = document.getElementById('ai-categorize-btn');
+    spinner.style.display = 'block';
+    btn.disabled = true;
+
+    try {
+      const res = await fetch('/api/ai/categorize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, description: desc })
+      });
+      const data = await res.json();
+
+      if (data.error && !data.department) {
+        alert('AI error: ' + data.error);
+        return;
+      }
+
+      aiSuggestion = data;
+      document.getElementById('ai-dept-label').textContent = data.department;
+      document.getElementById('ai-urgency-label').textContent = data.urgency;
+      document.getElementById('ai-suggestion-box').style.display = 'block';
+
+      // Also check similar tickets with new dept
+      document.getElementById('department').value = data.department;
+      findSimilar();
+    } catch (e) {
+      alert('Failed to reach AI. Please check your API key.');
+    } finally {
+      spinner.style.display = 'none';
+      btn.disabled = false;
+    }
+  }
+
+  function applyAISuggestion() {
+    if (!aiSuggestion) return;
+    document.getElementById('department').value = aiSuggestion.department;
+    document.getElementById('urgency').value = aiSuggestion.urgency;
+
+    // Visual confirmation
+    const box = document.getElementById('ai-suggestion-box');
+    box.style.borderColor = 'rgba(16,185,129,0.4)';
+    setTimeout(() => box.style.borderColor = '', 1500);
+  }
+
+  let similarTimeout;
+  function checkSimilar() {
+    clearTimeout(similarTimeout);
+    similarTimeout = setTimeout(findSimilar, 500);
+  }
+
+  async function findSimilar() {
+    const desc = document.getElementById('description').value.trim();
+    const dept = document.getElementById('department').value;
+    if (desc.length < 20) return;
+
+    const spinner = document.getElementById('sim-spinner');
+    spinner.style.display = 'block';
+
+    try {
+      const res = await fetch('/api/ai/similar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: desc, department: dept })
+      });
+      const data = await res.json();
+
+      const box = document.getElementById('similar-box');
+      const list = document.getElementById('similar-list');
+      list.innerHTML = '';
+
+      if (data.tickets && data.tickets.length > 0) {
+        data.tickets.forEach(t => {
+          list.innerHTML += `
+            <div class="similar-ticket-item">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+                <span style="font-size:12px; color:var(--text-muted);">#${t.id}</span>
+                <a href="${t.url}" target="_blank" style="font-size:13.5px; font-weight:600; color:var(--text-primary);">${t.title}</a>
+                <span class="urgency-badge urgency-${t.urgency}">${t.urgency}</span>
+              </div>
+              <div style="font-size:12.5px; color:var(--text-secondary); line-height:1.6;">
+                <strong style="color:var(--green);">✓ Resolution:</strong> ${t.resolution}
+              </div>
+            </div>`;
+        });
+        box.style.display = 'block';
+      } else {
+        box.style.display = 'none';
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      spinner.style.display = 'none';
+    }
+  }
+
+  // Trigger similar check on description blur
+  document.getElementById('description').addEventListener('blur', checkSimilar);
+</script>
+{% endblock %}

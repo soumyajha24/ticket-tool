@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard{% endblock %}
+{% block page_title %}My Tickets{% endblock %}
+{% block page_subtitle %}Track and manage your support requests{% endblock %}
+
+{% block content %}
+<!-- Stat Cards -->
+<div class="stat-grid mb-24">
+  <div class="stat-card blue">
+    <div class="stat-icon blue">🔵</div>
+    <div class="stat-value">{{ stats.open }}</div>
+    <div class="stat-label">Open Tickets</div>
+  </div>
+  <div class="stat-card yellow">
+    <div class="stat-icon yellow">⏳</div>
+    <div class="stat-value">{{ stats.in_progress }}</div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-icon green">✅</div>
+    <div class="stat-value">{{ stats.resolved }}</div>
+    <div class="stat-label">Resolved</div>
+  </div>
+  <div class="stat-card accent">
+    <div class="stat-icon accent">🎫</div>
+    <div class="stat-value">{{ stats.open + stats.in_progress + stats.resolved + stats.closed }}</div>
+    <div class="stat-label">Total Raised</div>
+  </div>
+</div>
+
+<!-- Header + Filters -->
+<div class="card mb-16" style="padding:16px 20px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+    <h2 style="font-size:15px; font-weight:700;">Your Tickets</h2>
+    <a href="{{ url_for('new_ticket') }}" class="btn btn-primary">
+      ➕ New Ticket
+    </a>
+  </div>
+  <div class="filter-row mt-12">
+    <form method="GET" style="display:flex; gap:10px; flex-wrap:wrap; width:100%;" id="filter-form">
+      <select name="status" class="form-control" style="min-width:130px;" onchange="document.getElementById('filter-form').submit()">
+        <option value="all" {% if status_filter=='all' %}selected{% endif %}>All Status</option>
+        <option value="open" {% if status_filter=='open' %}selected{% endif %}>Open</option>
+        <option value="in_progress" {% if status_filter=='in_progress' %}selected{% endif %}>In Progress</option>
+        <option value="resolved" {% if status_filter=='resolved' %}selected{% endif %}>Resolved</option>
+        <option value="closed" {% if status_filter=='closed' %}selected{% endif %}>Closed</option>
+      </select>
+      <select name="dept" class="form-control" style="min-width:130px;" onchange="document.getElementById('filter-form').submit()">
+        <option value="all" {% if dept_filter=='all' %}selected{% endif %}>All Departments</option>
+        <option value="IT" {% if dept_filter=='IT' %}selected{% endif %}>IT</option>
+        <option value="HR" {% if dept_filter=='HR' %}selected{% endif %}>HR</option>
+        <option value="Finance" {% if dept_filter=='Finance' %}selected{% endif %}>Finance</option>
+        <option value="Admin" {% if dept_filter=='Admin' %}selected{% endif %}>Admin</option>
+      </select>
+    </form>
+  </div>
+</div>
+
+<!-- Ticket List -->
+{% if tickets %}
+<div class="ticket-list">
+  {% for ticket in tickets %}
+  <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}" class="ticket-card {{ ticket.urgency }}-border">
+    <div class="ticket-id">#{{ ticket.id }}</div>
+    <div class="ticket-info">
+      <div class="ticket-title">{{ ticket.title }}</div>
+      <div class="ticket-meta">
+        <span class="badge {{ ticket.status_badge_class }}">{{ ticket.status_label }}</span>
+        <span class="urgency-badge urgency-{{ ticket.urgency }}">{{ ticket.urgency }}</span>
+        <span class="ticket-dept">
+          <span style="font-size:12px;">
+            {% if ticket.department == 'IT' %}💻{% elif ticket.department == 'HR' %}👥{% elif ticket.department == 'Finance' %}💰{% else %}🏢{% endif %}
+          </span>
+          {{ ticket.department }}
+        </span>
+        {% if ticket.agent %}
+        <span style="font-size:12px; color:var(--text-muted);">→ {{ ticket.agent.name }}</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="ticket-time" style="font-size:12px; color:var(--text-muted);">
+      {{ ticket.created_at.strftime('%b %d') }}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-icon">🎫</div>
+    <div class="empty-title">No tickets yet</div>
+    <div class="empty-text">Raise your first support ticket and get help from our team.</div>
+    <a href="{{ url_for('new_ticket') }}" class="btn btn-primary mt-16">➕ Raise a Ticket</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

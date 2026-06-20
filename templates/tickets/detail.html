@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block page_title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block page_subtitle %}{{ ticket.title | truncate(60) }}{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns:1fr 320px; gap:20px; align-items:start;">
+
+  <!-- ── LEFT COLUMN ──────────────────────────────────────────────────────── -->
+  <div>
+
+    <!-- Ticket Header -->
+    <div class="ticket-detail-header mb-20">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px;">
+        <h1 class="ticket-detail-title">{{ ticket.title }}</h1>
+        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+          <span class="badge {{ ticket.status_badge_class }}">{{ ticket.status_label }}</span>
+          <span class="urgency-badge urgency-{{ ticket.urgency }}">{{ ticket.urgency }}</span>
+        </div>
+      </div>
+
+      <div class="ticket-detail-meta">
+        <span class="meta-item">
+          {% if ticket.department == 'IT' %}💻{% elif ticket.department == 'HR' %}👥{% elif ticket.department == 'Finance' %}💰{% else %}🏢{% endif %}
+          <strong>{{ ticket.department }}</strong>
+        </span>
+        <span class="meta-item">👤 <strong>{{ ticket.employee.name }}</strong></span>
+        {% if ticket.agent %}
+        <span class="meta-item">🛠️ Assigned to <strong>{{ ticket.agent.name }}</strong></span>
+        {% else %}
+        <span class="meta-item" style="color:var(--text-muted);">🛠️ Unassigned</span>
+        {% endif %}
+        <span class="meta-item">📅 {{ ticket.created_at.strftime('%B %d, %Y at %H:%M') }}</span>
+        {% if ticket.resolved_at %}
+        <span class="meta-item text-green">✅ Resolved {{ ticket.resolved_at.strftime('%b %d') }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Description -->
+    <div class="card mb-20">
+      <div class="card-header">
+        <div class="card-title">📝 Description</div>
+      </div>
+      <p style="font-size:14px; line-height:1.8; color:var(--text-primary); white-space:pre-wrap;">{{ ticket.description }}</p>
+    </div>
+
+    <!-- AI Draft Reply (for agents) -->
+    {% if current_user.role in ['agent', 'admin'] %}
+    <div class="card mb-20" id="ai-draft-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">✨ AI Draft Reply</div>
+          <div class="card-subtitle">Let Gemini draft the first response based on similar resolved tickets</div>
+        </div>
+        <button class="btn btn-ai btn-sm" onclick="generateDraft()" id="draft-btn">
+          <span class="ai-spinner" id="draft-spinner"></span>
+          🤖 Generate Draft
+        </button>
+      </div>
+      <div id="draft-output" style="display:none;">
+        <div class="ai-box">
+          <div class="ai-box-header">✨ Suggested Reply <span class="ai-badge">🤖 Gemini</span></div>
+          <div id="draft-text" style="font-size:14px; color:var(--text-primary); line-height:1.8; white-space:pre-wrap; margin-bottom:14px;"></div>
+          <button class="btn btn-secondary btn-sm" onclick="copyDraftToReply()">📋 Copy to Reply Box</button>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Comments / Timeline -->
+    <div class="card mb-20">
+      <div class="card-header">
+        <div class="card-title">💬 Conversation ({{ comments|length }})</div>
+      </div>
+
+      {% if comments %}
+      <div class="timeline">
+        {% for comment in comments %}
+        <div class="comment-bubble {% if comment.is_internal %}internal{% endif %}">
+          <div class="avatar avatar-{{ comment.author.role }} avatar-sm">
+            {{ comment.author.avatar_initials or comment.author.name[:2].upper() }}
+          </div>
+          <div class="comment-content">
+            <div class="comment-header">
+              <span class="comment-author">{{ comment.author.name }}</span>
+              {% if comment.is_internal %}<span class="comment-internal-tag">🔒 Internal Note</span>{% endif %}
+              <span class="comment-time">{{ comment.created_at.strftime('%b %d, %H:%M') }}</span>
+            </div>
+            <div class="comment-body">{{ comment.content }}</div>
+          </div>
+        </div>
+        {% if not loop.last %}
+        <div style="width:2px; height:16px; background:var(--border); margin-left:22px;"></div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:30px;">
+        <div class="empty-icon">💬</div>
+        <div class="empty-title">No messages yet</div>
+        <div class="empty-text">Be the first to add a comment.</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Reply Box -->
+    {% if ticket.status not in ['closed'] %}
+    <div class="card">
+      <div class="card-title mb-16">💬 Add Reply</div>
+      <form method="POST" action="{{ url_for('add_comment', ticket_id=ticket.id) }}">
+        <div class="form-group">
+          <textarea
+            id="reply-content"
+            name="content"
+            class="form-control"
+            rows="4"
+            placeholder="Type your reply here..."
+            required
+            style="min-height:110px;"
+          ></textarea>
+        </div>
+        {% if current_user.role in ['agent', 'admin'] %}
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:16px;">
+          <input type="checkbox" id="is_internal" name="is_internal" style="accent-color:var(--yellow);">
+          <label for="is_internal" style="font-size:13px; color:var(--text-secondary); cursor:pointer;">
+            🔒 Mark as internal note (not visible to employee)
+          </label>
+        </div>
+        {% endif %}
+        <div style="display:flex; gap:10px;">
+          <button type="submit" class="btn btn-primary">Send Reply →</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <!-- ── RIGHT COLUMN ─────────────────────────────────────────────────────── -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+
+    <!-- Agent Actions -->
+    {% if current_user.role in ['agent', 'admin'] %}
+    <div class="card">
+      <div class="card-title mb-16">⚙️ Agent Actions</div>
+
+      {% if not ticket.agent_id or ticket.agent_id != current_user.id %}
+      <form method="POST" action="{{ url_for('assign_ticket', ticket_id=ticket.id) }}" style="margin-bottom:12px;">
+        <button type="submit" class="btn btn-primary w-full" style="justify-content:center;">
+          🙋 Assign to Me
+        </button>
+      </form>
+      {% else %}
+      <div style="background:var(--green-bg); border:1px solid rgba(16,185,129,0.2); border-radius:var(--radius-sm); padding:10px 14px; font-size:13px; color:var(--green); margin-bottom:12px; display:flex; align-items:center; gap:8px;">
+        ✅ Assigned to you
+      </div>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('update_status', ticket_id=ticket.id) }}">
+        <label class="form-label">Update Status</label>
+        <div style="display:flex; gap:8px;">
+          <select name="status" class="form-control" style="flex:1;">
+            <option value="open" {% if ticket.status=='open' %}selected{% endif %}>Open</option>
+            <option value="in_progress" {% if ticket.status=='in_progress' %}selected{% endif %}>In Progress</option>
+            <option value="resolved" {% if ticket.status=='resolved' %}selected{% endif %}>Resolved</option>
+            <option value="closed" {% if ticket.status=='closed' %}selected{% endif %}>Closed</option>
+          </select>
+          <button type="submit" class="btn btn-secondary">Update</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <!-- Ticket Info -->
+    <div class="card">
+      <div class="card-title mb-16">📋 Ticket Info</div>
+      <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
+        <div style="display:flex; justify-content:space-between;">
+          <span style="color:var(--text-muted);">Status</span>
+          <span class="badge {{ ticket.status_badge_class }}">{{ ticket.status_label }}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span style="color:var(--text-muted);">Urgency</span>
+          <span class="urgency-badge urgency-{{ ticket.urgency }}">{{ ticket.urgency }}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:var(--text-muted);">Department</span>
+          <span style="font-weight:600;">{{ ticket.department }}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:var(--text-muted);">Raised by</span>
+          <span style="font-weight:600;">{{ ticket.employee.name }}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:var(--text-muted);">Agent</span>
+          <span style="font-weight:600;">{{ ticket.agent.name if ticket.agent else '—' }}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:var(--text-muted);">Created</span>
+          <span>{{ ticket.created_at.strftime('%b %d, %Y') }}</span>
+        </div>
+        {% if ticket.resolved_at %}
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:var(--text-muted);">Resolved</span>
+          <span class="text-green">{{ ticket.resolved_at.strftime('%b %d, %Y') }}</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Similar Resolved Tickets -->
+    {% if similar_tickets %}
+    <div class="card">
+      <div class="card-title mb-4">🔗 Similar Resolved Tickets</div>
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">These might have the solution</div>
+      {% for st in similar_tickets %}
+      <a href="{{ url_for('ticket_detail', ticket_id=st.id) }}" class="similar-ticket-item" style="display:block; text-decoration:none; color:inherit; margin-bottom:8px;">
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:3px;">#{{ st.id }}</div>
+        <div style="font-size:13px; font-weight:600; color:var(--text-primary); margin-bottom:4px;">{{ st.title }}</div>
+        <span class="badge badge-resolved" style="font-size:11px;">Resolved</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Back Link -->
+    <a href="javascript:history.back()" class="btn btn-secondary w-full" style="justify-content:center;">
+      ← Back
+    </a>
+
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function generateDraft() {
+    const btn = document.getElementById('draft-btn');
+    const spinner = document.getElementById('draft-spinner');
+    spinner.style.display = 'block';
+    btn.disabled = true;
+    btn.textContent = ' Generating...';
+    btn.prepend(spinner);
+
+    try {
+      const res = await fetch('/api/ai/draft/{{ ticket.id }}', { method: 'POST' });
+      const data = await res.json();
+      if (data.draft) {
+        document.getElementById('draft-text').textContent = data.draft;
+        document.getElementById('draft-output').style.display = 'block';
+      }
+    } catch (e) {
+      alert('Failed to generate draft. Check API key.');
+    } finally {
+      spinner.style.display = 'none';
+      btn.disabled = false;
+      btn.innerHTML = '<span class="ai-spinner" id="draft-spinner"></span> 🔄 Regenerate';
+    }
+  }
+
+  function copyDraftToReply() {
+    const draft = document.getElementById('draft-text').textContent;
+    const replyBox = document.getElementById('reply-content');
+    if (replyBox) {
+      replyBox.value = draft;
+      replyBox.focus();
+      replyBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+</script>
+{% endblock %}

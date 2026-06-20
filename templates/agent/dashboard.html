@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Agent Dashboard{% endblock %}
+{% block page_title %}Agent Dashboard{% endblock %}
+{% block page_subtitle %}
+  {% if current_user.role == 'admin' %}All departments overview{% else %}{{ current_user.department }} queue{% endif %}
+{% endblock %}
+
+{% block content %}
+
+<!-- Dept Stats (Admin) / Single Dept (Agent) -->
+<div class="stat-grid mb-24">
+  {% for dept, s in dept_stats.items() %}
+  <div class="stat-card {% if dept=='IT' %}blue{% elif dept=='HR' %}accent{% elif dept=='Finance' %}green{% else %}yellow{% endif %}">
+    <div class="stat-icon {% if dept=='IT' %}blue{% elif dept=='HR' %}accent{% elif dept=='Finance' %}green{% else %}yellow{% endif %}">
+      {% if dept=='IT' %}💻{% elif dept=='HR' %}👥{% elif dept=='Finance' %}💰{% else %}🏢{% endif %}
+    </div>
+    <div class="stat-value">{{ s.open + s.in_progress }}</div>
+    <div class="stat-label">{{ dept }} — Active</div>
+    <div class="stat-change" style="display:flex; gap:12px; margin-top:8px;">
+      <span style="font-size:11px; color:var(--blue);">{{ s.open }} open</span>
+      <span style="font-size:11px; color:var(--yellow);">{{ s.in_progress }} in progress</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Filters + Header -->
+<div class="card mb-16" style="padding:16px 20px;">
+  <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+    <h2 style="font-size:15px; font-weight:700;">Ticket Queue</h2>
+    <a href="{{ url_for('all_tickets') }}" class="btn btn-secondary btn-sm">📋 All Tickets</a>
+  </div>
+  <div class="filter-row mt-12">
+    <form method="GET" id="filter-form" style="display:flex; gap:10px; flex-wrap:wrap;">
+      <select name="status" class="form-control" style="min-width:130px;" onchange="this.form.submit()">
+        <option value="all" {% if status_filter=='all' %}selected{% endif %}>All Status</option>
+        <option value="open" {% if status_filter=='open' %}selected{% endif %}>Open</option>
+        <option value="in_progress" {% if status_filter=='in_progress' %}selected{% endif %}>In Progress</option>
+        <option value="resolved" {% if status_filter=='resolved' %}selected{% endif %}>Resolved</option>
+      </select>
+      <select name="urgency" class="form-control" style="min-width:130px;" onchange="this.form.submit()">
+        <option value="all" {% if urgency_filter=='all' %}selected{% endif %}>All Urgency</option>
+        <option value="critical" {% if urgency_filter=='critical' %}selected{% endif %}>🔴 Critical</option>
+        <option value="high" {% if urgency_filter=='high' %}selected{% endif %}>🟠 High</option>
+        <option value="medium" {% if urgency_filter=='medium' %}selected{% endif %}>🔵 Medium</option>
+        <option value="low" {% if urgency_filter=='low' %}selected{% endif %}>🟢 Low</option>
+      </select>
+    </form>
+  </div>
+</div>
+
+<!-- Ticket List -->
+{% if tickets %}
+<div class="ticket-list">
+  {% for ticket in tickets %}
+  <a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}" class="ticket-card {{ ticket.urgency }}-border">
+    <div class="ticket-id">#{{ ticket.id }}</div>
+    <div class="ticket-info">
+      <div class="ticket-title">{{ ticket.title }}</div>
+      <div class="ticket-meta">
+        <span class="badge {{ ticket.status_badge_class }}">{{ ticket.status_label }}</span>
+        <span class="urgency-badge urgency-{{ ticket.urgency }}">{{ ticket.urgency }}</span>
+        <span class="ticket-dept">
+          {% if ticket.department == 'IT' %}💻{% elif ticket.department == 'HR' %}👥{% elif ticket.department == 'Finance' %}💰{% else %}🏢{% endif %}
+          {{ ticket.department }}
+        </span>
+        <span style="font-size:12px; color:var(--text-muted);">by {{ ticket.employee.name }}</span>
+        {% if not ticket.agent_id %}
+        <span style="font-size:11.5px; background:var(--red-bg); color:var(--red); padding:2px 8px; border-radius:4px; font-weight:600;">Unassigned</span>
+        {% elif ticket.agent_id == current_user.id %}
+        <span style="font-size:11.5px; background:var(--green-bg); color:var(--green); padding:2px 8px; border-radius:4px; font-weight:600;">Mine</span>
+        {% endif %}
+      </div>
+    </div>
+    <div style="text-align:right; flex-shrink:0;">
+      <div style="font-size:12px; color:var(--text-muted);">{{ ticket.created_at.strftime('%b %d') }}</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-icon">🎉</div>
+    <div class="empty-title">Queue is clear!</div>
+    <div class="empty-text">No tickets matching your filters. Great work!</div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
